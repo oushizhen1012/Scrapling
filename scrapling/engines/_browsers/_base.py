@@ -1,4 +1,5 @@
-from os import getenv
+import errno
+from os import getenv, strerror
 from time import time
 from pathlib import Path
 from asyncio import sleep as asyncio_sleep, Lock
@@ -73,7 +74,12 @@ class SyncSession:
         """
         if not self._is_alive or self.context is None:
             raise RuntimeError("Session state requires a started browser session without proxy rotation")
-        self.context.storage_state(path=Path(path), indexed_db=True)
+        target = Path(path)
+        # Windows raises PermissionError when opening a directory for writing, while
+        # other platforms raise IsADirectoryError. Normalize it for a stable API.
+        if target.is_dir():
+            raise IsADirectoryError(errno.EISDIR, strerror(errno.EISDIR), str(target))
+        self.context.storage_state(path=target, indexed_db=True)
 
     def load_state(self, path: str | Path) -> None:
         """Replace cookies, local storage and IndexedDB from a Playwright-compatible JSON file.
@@ -283,7 +289,12 @@ class AsyncSession:
         """
         if not self._is_alive or self.context is None:
             raise RuntimeError("Session state requires a started browser session without proxy rotation")
-        await self.context.storage_state(path=Path(path), indexed_db=True)
+        target = Path(path)
+        # Windows raises PermissionError when opening a directory for writing, while
+        # other platforms raise IsADirectoryError. Normalize it for a stable API.
+        if target.is_dir():
+            raise IsADirectoryError(errno.EISDIR, strerror(errno.EISDIR), str(target))
+        await self.context.storage_state(path=target, indexed_db=True)
 
     async def load_state(self, path: str | Path) -> None:
         """Replace cookies, local storage and IndexedDB from a Playwright-compatible JSON file.
